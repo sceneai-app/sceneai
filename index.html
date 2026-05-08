@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>SceneAI — AI Video Script Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Sarabun:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<!-- Omise.js (Payment) -->
+<script src="https://cdn.omise.co/omise.js"></script>
+
+<style>
+:root{
+  --bg:#080810;--surface:#0f0f1a;--surface2:#161625;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+  --accent:#7c5cfc;--accent2:#c084fc;--gold:#f0b429;--green:#34d399;--red:#f87171;
+  --text:#f0efff;--muted:#6b6a8a;
+  --font-d:'Syne',sans-serif;--font-b:'Sarabun',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font-b);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 50% at 20% 20%,rgba(124,92,252,.15) 0%,transparent 60%),radial-gradient(ellipse 50% 40% at 80% 80%,rgba(192,132,252,.1) 0%,transparent 60%);pointer-events:none;z-index:0;}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.app{position:relative;z-index:1;}
+.page{display:none;}.page.active{display:block;}
+
+/* NAV */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.5rem;border-bottom:1px solid var(--border);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100;background:rgba(8,8,16,.85);}
+.logo-wrap{display:flex;align-items:center;gap:10px;cursor:pointer;}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;}
+.logo-text{font-family:var(--font-d);font-size:19px;font-weight:800;letter-spacing:-.5px;}
+.logo-text span{color:var(--accent2);}
+.nav-right{display:flex;align-items:center;gap:8px;}
+.nav-plan{font-size:11px;padding:3px 10px;border-radius:99px;font-family:var(--font-d);font-weight:600;}
+.np-free{background:rgba(107,106,138,.2);color:var(--muted);border:1px solid var(--border);}
+.np-pro{background:rgba(124,92,252,.2);color:var(--accent2);border:1px solid rgba(124,92,252,.4);}
+.np-biz{background:rgba(240,180,41,.2);color:var(--gold);border:1px solid rgba(240,180,41,.4);}
+.user-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:var(--font-d);}
+.btn-sm{padding:5px 12px;border:1px solid var(--border2);border-radius:7px;background:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:var(--font-b);transition:all .2s;}
+.btn-sm:hover{border-color:var(--red);color:var(--red);}
+.btn-sm-accent{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff;}
+.btn-sm-accent:hover{opacity:.85;color:#fff;border:none;}
+
+/* AUTH */
+.auth-wrap{max-width:440px;margin:0 auto;padding:4rem 1.5rem;}
+.auth-hero{text-align:center;margin-bottom:2rem;}
+.auth-hero h1{font-family:var(--font-d);font-size:2rem;font-weight:800;margin-bottom:.5rem;}
+.auth-hero h1 span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.auth-hero p{font-size:13px;color:var(--muted);}
+.auth-card{background:var(--surface);border:1px solid var(--border2);border-radius:20px;padding:1.75rem;position:relative;overflow:hidden;}
+.auth-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);}
+.auth-tabs{display:flex;gap:4px;background:var(--surface2);border-radius:10px;padding:4px;margin-bottom:1.25rem;}
+.auth-tab{flex:1;padding:7px;border:none;background:none;color:var(--muted);font-size:13px;font-weight:500;font-family:var(--font-b);border-radius:7px;cursor:pointer;transition:all .2s;}
+.auth-tab.active{background:var(--accent);color:#fff;}
+.fg{margin-bottom:12px;}
+.fl{font-size:11px;color:var(--muted);margin-bottom:4px;display:block;text-transform:uppercase;letter-spacing:.5px;}
+.fi{width:100%;padding:9px 12px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;color:var(--text);font-size:14px;font-family:var(--font-b);}
+.fi:focus{outline:none;border-color:var(--accent);}
+.fi::placeholder{color:var(--muted);}
+.btn-main{width:100%;padding:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:600;font-family:var(--font-d);cursor:pointer;transition:opacity .2s;margin-bottom:10px;}
+.btn-main:hover{opacity:.88;}
+.btn-main:disabled{opacity:.45;cursor:not-allowed;}
+.divider{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--muted);font-size:11px;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
+.btn-google{width:100%;padding:9px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;color:var(--text);font-size:13px;font-family:var(--font-b);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s;}
+.btn-google:hover{background:rgba(255,255,255,.04);}
+.auth-err{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--red);margin-bottom:10px;display:none;}
+
+/* MAIN APP */
+.main-wrap{max-width:900px;margin:0 auto;padding:1.5rem 1rem;}
+.app-tabs{display:flex;gap:3px;margin-bottom:1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px;flex-wrap:wrap;}
+.app-tab{flex:1;min-width:80px;padding:7px 4px;font-size:12px;font-weight:500;cursor:pointer;border:none;background:none;color:var(--muted);border-radius:7px;font-family:var(--font-b);transition:all .2s;}
+.app-tab.active{background:var(--accent);color:#fff;}
+.sec{display:none;}.sec.active{display:block;}
+
+/* PLAN GUARD BANNER */
+.plan-guard{background:linear-gradient(135deg,rgba(124,92,252,.15),rgba(192,132,252,.1));border:1px solid rgba(124,92,252,.3);border-radius:12px;padding:14px 16px;margin-bottom:1rem;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.pg-text{flex:1;font-size:13px;line-height:1.5;}
+.pg-text strong{color:var(--accent2);}
+.pg-btn{padding:7px 16px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:8px;color:#fff;font-size:12px;font-weight:600;font-family:var(--font-d);cursor:pointer;white-space:nowrap;}
+.pg-btn:hover{opacity:.85;}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.1rem 1.25rem;margin-bottom:12px;}
+.card-t{font-size:14px;font-weight:500;margin-bottom:10px;font-family:var(--font-d);}
+.lbl{font-size:11px;color:var(--muted);margin-bottom:4px;display:block;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+input[type=text],input[type=url],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;background:var(--surface2);color:var(--text);font-family:var(--font-b);}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);}
+textarea{resize:vertical;min-height:52px;}
+select option{background:var(--surface2);}
+
+/* UPLOAD */
+
+/* Video info badges */
+.clip-ratio{font-size:9px;font-weight:600;padding:1px 5px;border-radius:4px;margin-left:4px;}
+.ratio-916{background:rgba(52,211,153,.2);color:#34d399;}
+.ratio-169{background:rgba(96,165,250,.2);color:#60a5fa;}
+.ratio-11{background:rgba(192,132,252,.2);color:#c084fc;}
+.ratio-other{background:rgba(251,191,36,.2);color:#fbbf24;}
+.ratio-warn{background:rgba(248,113,113,.2);color:#f87171;}
+.clip-res{font-size:9px;color:var(--muted);}
+.upload-preset{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+.preset-btn{padding:5px 10px;border:1px solid var(--border2);border-radius:7px;background:var(--surface2);color:var(--muted);font-size:11px;cursor:pointer;font-family:var(--font-b);transition:all .2s;display:flex;align-items:center;gap:4px;}
+.preset-btn:hover{border-color:var(--accent);color:var(--accent2);}
+.preset-btn.active{border-color:var(--accent);color:var(--accent2);background:rgba(124,92,252,.1);}
+.video-warn{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);border-radius:8px;padding:8px 12px;font-size:12px;color:#f87171;margin-top:6px;display:none;}
+
+.upload-z{border:2px dashed var(--border2);border-radius:12px;padding:2rem 1rem;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);}
+.upload-z:hover{border-color:var(--accent);background:rgba(124,92,252,.05);}
+.clips-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px;}
+.clip-card{background:var(--surface);border:1px solid var(--border2);border-radius:8px;overflow:hidden;cursor:grab;position:relative;transition:all .2s;}
+.clip-card:hover{border-color:var(--accent);}
+.clip-card.dragging{opacity:.3;}
+.clip-thumb{width:100%;aspect-ratio:9/16;background:#1a1a2e;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;font-size:28px;}
+.clip-thumb video{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;}
+.clip-pi{position:absolute;font-size:18px;z-index:2;opacity:.8;}
+.clip-info{padding:5px 7px;}
+.clip-n{font-size:10px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.clip-d{font-size:9px;color:var(--muted);}
+.clip-del{position:absolute;top:4px;right:4px;width:18px;height:18px;background:rgba(248,113,113,.85);border:none;border-radius:50%;color:#fff;font-size:9px;cursor:pointer;display:none;align-items:center;justify-content:center;}
+.clip-card:hover .clip-del{display:flex;}
+
+/* STORY STEPS */
+.story-step{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:10px;overflow:hidden;transition:border-color .2s;}
+.story-step.has-clip{border-color:rgba(124,92,252,.5);}
+.step-hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);}
+.step-num{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+.step-hook .step-num{background:#3f0d1a;color:#ff6b8a;}
+.step-ctx .step-num{background:#1f1500;color:#fbbf24;}
+.step-but .step-num{background:#0d0d2e;color:#a78bfa;}
+.step-rev .step-num{background:#052016;color:#34d399;}
+.step-info{flex:1;}
+.step-name{font-size:13px;font-weight:500;}
+.step-desc{font-size:10px;color:var(--muted);}
+.step-body{padding:10px;}
+.drop-z{min-height:68px;border:2px dashed var(--border2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);transition:all .2s;margin-bottom:8px;}
+.drop-z.over{border-color:var(--accent);background:rgba(124,92,252,.05);}
+.drop-z.filled{border-style:solid;border-color:var(--border);background:var(--surface2);}
+.dropped-clip{display:flex;align-items:center;gap:8px;padding:6px;width:100%;}
+.d-thumb{width:38px;height:58px;background:#1a1a2e;border-radius:5px;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;position:relative;}
+.d-thumb video{width:100%;height:100%;object-fit:cover;}
+.d-info{flex:1;min-width:0;}
+.d-name{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.d-dur{font-size:9px;color:var(--muted);}
+.d-rm{width:22px;height:22px;background:var(--surface);border:1px solid var(--border);border-radius:50%;color:var(--muted);font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sc-edit{width:100%;background:var(--bg);border:1px solid rgba(124,92,252,.3);border-radius:8px;color:var(--text);font-family:var(--font-b);font-size:12px;padding:7px 10px;resize:vertical;min-height:52px;}
+.sc-edit:focus{outline:none;}
+.gen-btn{display:flex;align-items:center;gap:6px;padding:6px 12px;background:rgba(124,92,252,.2);border:1px solid rgba(124,92,252,.4);border-radius:7px;color:var(--accent2);font-size:12px;font-weight:500;cursor:pointer;font-family:var(--font-b);transition:all .2s;}
+.gen-btn:hover{background:rgba(124,92,252,.3);}
+.gen-btn:disabled{opacity:.4;cursor:not-allowed;}
+
+/* PHONE PREVIEW */
+.phone-wrap{display:flex;justify-content:center;margin-bottom:14px;}
+.phone{width:185px;height:350px;border-radius:26px;border:3px solid rgba(255,255,255,.2);overflow:hidden;background:#000;position:relative;}
+.p-screen{width:100%;height:100%;position:relative;overflow:hidden;}
+.p-slide{position:absolute;inset:0;opacity:0;transition:opacity .4s;}
+.p-slide.active{opacity:1;}
+.p-vid{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;}
+.p-ov{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.85) 0%,transparent 55%);}
+.p-txt{position:absolute;bottom:0;left:0;right:0;padding:10px;}
+.p-badge{display:inline-block;padding:2px 7px;border-radius:99px;font-size:8px;font-weight:700;margin-bottom:3px;}
+.p-cap{font-size:9px;line-height:1.4;color:#fff;}
+.p-emoji-fb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px;background:#111;}
+.prev-dots{display:flex;justify-content:center;gap:5px;margin-bottom:8px;}
+.prev-dot{width:5px;height:5px;border-radius:50%;background:var(--border2);cursor:pointer;transition:background .2s;}
+.prev-dot.active{background:var(--accent);}
+.prev-ctrl{display:flex;justify-content:center;gap:10px;}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font-b);border:1px solid var(--border2);background:var(--surface);color:var(--text);transition:all .2s;}
+.btn:hover{background:var(--surface2);}
+.btn-p{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff;}
+.btn-p:hover{opacity:.85;}
+.btn-g{background:rgba(52,211,153,.15);border-color:rgba(52,211,153,.3);color:var(--green);}
+.btn-full{width:100%;}
+
+/* PLATFORM LINKS */
+.plt-row{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;margin-bottom:7px;}
+.plt-icon{font-size:17px;width:26px;text-align:center;flex-shrink:0;}
+.plt-name{font-size:11px;color:var(--muted);width:68px;flex-shrink:0;}
+.plt-inp{flex:1;background:transparent;border:none;font-size:12px;color:var(--text);padding:0;font-family:var(--font-b);}
+.plt-inp:focus{outline:none;}
+.plt-inp::placeholder{color:var(--muted);}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:1.25rem;}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center;}
+.stat-n{font-size:19px;font-weight:700;font-family:var(--font-d);}
+.stat-l{font-size:10px;color:var(--muted);}
+
+/* EXPORT */
+.script-full{background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:1rem;font-size:11px;line-height:1.9;white-space:pre-wrap;font-family:monospace;color:var(--text);}
+.export-step-row{display:flex;align-items:flex-start;gap:10px;padding:9px;background:var(--bg);border-radius:8px;margin-bottom:6px;}
+.exp-num{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;}
+
+/* PRICING MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(4px);}
+.modal-bg.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px;max-width:780px;width:100%;max-height:90vh;overflow-y:auto;padding:2rem;position:relative;}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;}
+.plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:1rem;}
+.plan-card{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:1.5rem;position:relative;overflow:hidden;transition:border-color .2s;}
+.plan-card.featured{border-color:rgba(124,92,252,.5);background:linear-gradient(135deg,rgba(124,92,252,.08),rgba(192,132,252,.05));}
+.plan-card.featured::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.pop-tag{position:absolute;top:12px;right:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:9px;font-weight:700;padding:2px 8px;border-radius:99px;}
+.pc-name{font-family:var(--font-d);font-size:14px;font-weight:700;margin-bottom:4px;}
+.pc-price{font-family:var(--font-d);font-size:30px;font-weight:800;margin-bottom:3px;}
+.pc-price span{font-size:13px;font-weight:400;color:var(--muted);}
+.pc-desc{font-size:11px;color:var(--muted);margin-bottom:1rem;line-height:1.5;}
+.pc-feat{list-style:none;margin-bottom:1.25rem;}
+.pc-feat li{font-size:12px;padding:4px 0;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--border);}
+.pc-feat li:last-child{border:none;}
+.feat-ok{color:var(--green);}
+.feat-no{color:var(--muted);}
+.feat-dim{color:var(--muted);}
+.plan-btn{width:100%;padding:10px;border-radius:9px;font-size:13px;font-weight:600;font-family:var(--font-d);cursor:pointer;transition:all .2s;border:1px solid var(--border2);background:var(--surface);color:var(--text);}
+.plan-btn:hover{border-color:var(--accent);}
+.plan-btn.featured-btn{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff;}
+.plan-btn.featured-btn:hover{opacity:.85;}
+
+/* PAYMENT MODAL */
+.pay-modal{background:var(--surface);border:1px solid var(--border2);border-radius:20px;max-width:420px;width:100%;padding:2rem;position:relative;}
+.pay-modal::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);}
+.pay-summary{background:var(--surface2);border-radius:10px;padding:12px;margin-bottom:1.25rem;}
+.pay-row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;}
+.pay-total{font-weight:600;font-size:15px;font-family:var(--font-d);border-top:1px solid var(--border);margin-top:6px;padding-top:6px;}
+.omise-note{font-size:11px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.6;}
+
+/* DASHBOARD */
+.dash-wrap{max-width:860px;margin:0 auto;padding:1.5rem 1rem;}
+.usage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:1.25rem;}
+.usage-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;}
+.usage-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;}
+.usage-val{font-family:var(--font-d);font-size:20px;font-weight:700;margin-bottom:7px;}
+.usage-bar{height:3px;background:var(--surface2);border-radius:99px;overflow:hidden;}
+.usage-fill{height:100%;border-radius:99px;transition:width .5s;}
+.uf-p{background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.uf-g{background:var(--green);}
+.uf-go{background:var(--gold);}
+
+/* LOADING */
+.loading-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;}
+.spinner{width:30px;height:30px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--accent);animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+@keyframes slideInR{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes zoomIn{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes slideOutL{from{transform:translateX(0)}to{transform:translateX(-100%);opacity:0}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes zoomOut{from{transform:scale(1);opacity:1}to{transform:scale(1.4);opacity:0}}
+.ld::after{content:'';animation:ldot 1s steps(3,end) infinite;}
+@keyframes ldot{0%{content:''}33%{content:'.'}66%{content:'..'}100%{content:'...'}}
+
+/* TOAST */
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--surface);border:1px solid var(--border2);border-radius:99px;padding:9px 18px;font-size:13px;z-index:999;opacity:0;transition:all .3s;pointer-events:none;backdrop-filter:blur(12px);}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* VERCEL GUIDE */
+.deploy-step{display:flex;gap:12px;padding:12px;background:var(--surface2);border-radius:10px;margin-bottom:8px;}
+.deploy-num{width:26px;height:26px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;}
+.deploy-text{font-size:13px;line-height:1.6;}
+.deploy-text code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:4px;font-family:monospace;font-size:11px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="logo-wrap" onclick="goHome()">
+    <div class="logo-icon">🎬</div>
+    <div class="logo-text">Scene<span>AI</span></div>
+  </div>
+  <div class="nav-right" id="nav-right">
+    <button class="btn-sm" onclick="enterApp()" style="display:none;" id="nav-enter">เข้าแอป</button>
+    <button class="btn-sm btn-sm-accent" onclick="showPage('auth')">เข้าสู่ระบบ</button>
+  </div>
+</nav>
+
+<!-- LANDING PAGE -->
+<div id="page-loading" class="page active">
+
+  <!-- Hero -->
+  <div style="max-width:680px;margin:0 auto;padding:5rem 1.5rem 3rem;text-align:center;position:relative;">
+
+    <!-- Badge -->
+    <div style="display:inline-flex;align-items:center;gap:7px;background:rgba(124,92,252,.12);border:1px solid rgba(124,92,252,.3);border-radius:99px;padding:5px 16px;font-size:12px;color:var(--accent2);margin-bottom:1.75rem;font-family:var(--font-d);">
+      ✨ AI-Powered · Hook→Context→But→Reveal
+    </div>
+
+    <!-- Headline -->
+    <h1 style="font-family:var(--font-d);font-size:clamp(2.2rem,6vw,3.5rem);font-weight:800;line-height:1.08;letter-spacing:-1.5px;margin-bottom:1.25rem;">
+      สร้างคลิปขายดี<br>
+      <span style="background:linear-gradient(135deg,#7c5cfc,#c084fc,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">ด้วย SceneAI</span>
+    </h1>
+
+    <!-- Subheadline -->
+    <p style="font-size:16px;color:var(--muted);line-height:1.7;margin-bottom:2.5rem;max-width:480px;margin-left:auto;margin-right:auto;">
+      เรียงคลิป เขียนสคริปต์ด้วย AI<br>
+      รองรับทุกแพลตฟอร์ม Shopee · Lazada · TikTok Shop
+    </p>
+
+    <!-- CTA Buttons -->
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:3rem;">
+      <button onclick="enterApp()" style="padding:14px 32px;background:linear-gradient(135deg,#7c5cfc,#c084fc);border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;font-family:var(--font-d);cursor:pointer;transition:all .2s;letter-spacing:.3px;box-shadow:0 0 32px rgba(124,92,252,.4);" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 4px 40px rgba(124,92,252,.6)'" onmouseout="this.style.transform='';this.style.boxShadow='0 0 32px rgba(124,92,252,.4)'">
+        🚀 เริ่มต้นฟรี — ไม่ต้องสมัคร
+      </button>
+      <button onclick="showPage('auth')" style="padding:14px 28px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:12px;color:var(--text);font-size:15px;font-weight:600;font-family:var(--font-d);cursor:pointer;transition:all .2s;" onmouseover="this.style.background='rgba(255,255,255,.1)'" onmouseout="this.style.background='rgba(255,255,255,.06)'">
+        เข้าสู่ระบบ / สมัครสมาชิก
+      </button>
+    </div>
+
+    <!-- Social proof bar -->
+    <div style="display:flex;gap:24px;justify-content:center;flex-wrap:wrap;margin-bottom:3.5rem;">
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-d);font-size:22px;font-weight:800;background:linear-gradient(135deg,#7c5cfc,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">8</div>
+        <div style="font-size:11px;color:var(--muted);">ภาษา</div>
+      </div>
+      <div style="width:1px;background:rgba(255,255,255,.08);"></div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-d);font-size:22px;font-weight:800;background:linear-gradient(135deg,#7c5cfc,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">4</div>
+        <div style="font-size:11px;color:var(--muted);">แพลตฟอร์ม</div>
+      </div>
+      <div style="width:1px;background:rgba(255,255,255,.08);"></div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-d);font-size:22px;font-weight:800;background:linear-gradient(135deg,#7c5cfc,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">AI</div>
+        <div style="font-size:11px;color:var(--muted);">Script อัตโนมัติ</div>
+      </div>
+      <div style="width:1px;background:rgba(255,255,255,.08);"></div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-d);font-size:22px;font-weight:800;background:linear-gradient(135deg,#7c5cfc,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">฿0</div>
+        <div style="font-size:11px;color:var(--muted);">เริ่มต้น</div>
+      </div>
+    </div>
+
+    <!-- Feature cards -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:3rem;">
+      <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px 14px;text-align:left;transition:border-color .2s;" onmouseover="this.style.borderColor='rgba(124,92,252,.4)'" onmouseout="this.style.borderColor='rgba(255,255,255,.08)'">
+        <div style="font-size:24px;margin-bottom:8px;">🎬</div>
+        <div style="font-size:13px;font-weight:600;font-family:var(--font-d);margin-bottom:4px;">เรียงคลิป</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5;">ลากวางตามสูตร Hook→Reveal</div>
+      </div>
+      <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px 14px;text-align:left;transition:border-color .2s;" onmouseover="this.style.borderColor='rgba(124,92,252,.4)'" onmouseout="this.style.borderColor='rgba(255,255,255,.08)'">
+        <div style="font-size:24px;margin-bottom:8px;">✨</div>
+        <div style="font-size:13px;font-weight:600;font-family:var(--font-d);margin-bottom:4px;">AI Script</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5;">เขียนสคริปต์พากย์เสียงอัตโนมัติ</div>
+      </div>
+      <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px 14px;text-align:left;transition:border-color .2s;" onmouseover="this.style.borderColor='rgba(124,92,252,.4)'" onmouseout="this.style.borderColor='rgba(255,255,255,.08)'">
+        <div style="font-size:24px;margin-bottom:8px;">🌐</div>
+        <div style="font-size:13px;font-weight:600;font-family:var(--font-d);margin-bottom:4px;">8 ภาษา</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5;">ไทย EN 中文 Bahasa Việt และอื่น</div>
+      </div>
+      <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px 14px;text-align:left;transition:border-color .2s;" onmouseover="this.style.borderColor='rgba(124,92,252,.4)'" onmouseout="this.style.borderColor='rgba(255,255,255,.08)'">
+        <div style="font-size:24px;margin-bottom:8px;">📤</div>
+        <div style="font-size:13px;font-weight:600;font-family:var(--font-d);margin-bottom:4px;">Export พร้อมใช้</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5;">สคริปต์ + ลิงก์ ส่งต่อ CapCut ได้เลย</div>
+      </div>
+    </div>
+
+    <!-- Platform logos -->
+    <div style="display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin-bottom:3.5rem;">
+      <div style="font-size:11px;color:var(--muted);margin-right:4px;">รองรับ:</div>
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 12px;font-size:12px;">🎵 TikTok Shop</div>
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 12px;font-size:12px;">🟠 Shopee</div>
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 12px;font-size:12px;">🟡 Lazada</div>
+      <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:5px 12px;font-size:12px;">🌐 เว็บร้านค้า</div>
+    </div>
+
+    <!-- Bottom CTA -->
+    <div style="background:linear-gradient(135deg,rgba(124,92,252,.12),rgba(192,132,252,.08));border:1px solid rgba(124,92,252,.25);border-radius:16px;padding:1.75rem;margin-bottom:2rem;">
+      <div style="font-family:var(--font-d);font-size:16px;font-weight:700;margin-bottom:6px;">พร้อมเริ่มต้นแล้วใช่ไหม?</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:1.25rem;">ใช้ได้เลยฟรี ไม่ต้องสมัคร</div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button onclick="enterApp()" style="padding:12px 28px;background:linear-gradient(135deg,#7c5cfc,#c084fc);border:none;border-radius:10px;color:#fff;font-size:14px;font-weight:700;font-family:var(--font-d);cursor:pointer;box-shadow:0 0 20px rgba(124,92,252,.35);">
+          เข้าใช้งานเลย →
+        </button>
+        <button onclick="openPricing()" style="padding:12px 20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:10px;color:var(--text);font-size:14px;font-weight:600;font-family:var(--font-d);cursor:pointer;">
+          ดู Plan ราคา
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer note -->
+    <div style="font-size:11px;color:rgba(255,255,255,.2);text-align:center;">
+      SceneAI · AI Video Script Maker · Free to start
+    </div>
+
+  </div>
+</div>
+
+<!-- AUTH -->
+<!-- AUTH MODAL (แทน page-auth) -->
+<div class="modal-bg" id="auth-modal">
+  <div class="pay-modal" style="max-width:400px;">
+    <button class="modal-close" onclick="closeAuth()">✕</button>
+    <div style="text-align:center;margin-bottom:1.25rem;">
+      <div style="font-family:var(--font-d);font-size:22px;font-weight:800;margin-bottom:4px;">Scene<span style="color:var(--accent2);">AI</span></div>
+      <div style="font-size:12px;color:var(--muted);">AI Video Script Maker</div>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">เข้าสู่ระบบ</button>
+      <button class="auth-tab" onclick="switchTab('register')">สมัครสมาชิก</button>
+    </div>
+    <div class="auth-err" id="auth-err"></div>
+    <div id="form-login">
+      <div class="fg"><label class="fl">อีเมล</label><input class="fi" type="email" id="l-email" placeholder="your@email.com"/></div>
+      <div class="fg"><label class="fl">รหัสผ่าน</label><input class="fi" type="password" id="l-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+      <button class="btn-main" id="btn-login" onclick="doLogin()">เข้าสู่ระบบ</button>
+      <div class="divider">หรือ</div>
+      <button class="btn-google" onclick="doGoogle()">
+        <svg width="15" height="15" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        เข้าสู่ระบบด้วย Google
+      </button>
+    </div>
+    <div id="form-register" style="display:none;">
+      <div class="fg"><label class="fl">ชื่อ</label><input class="fi" type="text" id="r-name" placeholder="ชื่อของคุณ"/></div>
+      <div class="fg"><label class="fl">อีเมล</label><input class="fi" type="email" id="r-email" placeholder="your@email.com"/></div>
+      <div class="fg"><label class="fl">รหัสผ่าน</label><input class="fi" type="password" id="r-pass" placeholder="อย่างน้อย 6 ตัวอักษร" onkeydown="if(event.key==='Enter')doRegister()"/></div>
+      <button class="btn-main" id="btn-reg" onclick="doRegister()">สมัครสมาชิกฟรี</button>
+      <div class="divider">หรือ</div>
+      <button class="btn-google" onclick="doGoogle()">
+        <svg width="15" height="15" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        สมัครด้วย Google
+      </button>
+    </div>
+    <div style="margin-top:10px;">
+      <button onclick="closePricing();closeAuth();openPricing();" style="width:100%;padding:10px;background:linear-gradient(135deg,rgba(124,92,252,.15),rgba(192,132,252,.1));border:1px solid rgba(124,92,252,.35);border-radius:10px;color:var(--accent2);font-size:12px;font-weight:500;cursor:pointer;font-family:var(--font-d);">
+        📦 ดู Plan และราคา · Free · Pro · Business →
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="page-app" class="page">
+  <div class="main-wrap">
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat"><div class="stat-n" id="st-c">0</div><div class="stat-l">คลิป</div></div>
+      <div class="stat"><div class="stat-n" id="st-p">0/4</div><div class="stat-l">scene</div></div>
+      <div class="stat"><div class="stat-n" id="st-d">0s</div><div class="stat-l">ความยาว</div></div>
+      <div class="stat"><div class="stat-n" id="st-s">0/4</div><div class="stat-l">สคริปต์</div></div>
+    </div>
+
+    <div class="app-tabs">
+      <button class="app-tab active" onclick="goAppTab('product',this)">🛍 สินค้า</button>
+      <button class="app-tab" onclick="goAppTab('upload',this)">📁 คลิป</button>
+      <button class="app-tab" onclick="goAppTab('arrange',this)">🎞 เรียง</button>
+      <button class="app-tab" onclick="goAppTab('preview',this)">▶ Preview</button>
+      <button class="app-tab" onclick="goAppTab('export',this)">📤 Export</button>
+      <button class="app-tab" onclick="goAppTab('account',this)">👤 บัญชี</button>
+    </div>
+
+    <!-- PRODUCT -->
+    <div id="sec-product" class="sec active">
+      <div class="card">
+        <div class="card-t">ข้อมูลสินค้า</div>
+        <div class="row2">
+          <div><label class="lbl">ชื่อสินค้า *</label><input type="text" id="p-name" placeholder="กระเป๋าสานวินเทจ"/></div>
+          <div><label class="lbl">ราคา (บาท) *</label><input type="number" id="p-price" placeholder="290"/></div>
+        </div>
+        <div class="row2">
+          <div><label class="lbl">ราคาก่อนลด</label><input type="number" id="p-oldp" placeholder="490"/></div>
+          <div><label class="lbl">หมวดหมู่</label>
+            <select id="p-cat"><option>กระเป๋า</option><option>เสื้อผ้า</option><option>เครื่องสำอาง</option><option>ของใช้ในบ้าน</option><option>อาหาร</option><option>อื่นๆ</option></select>
+          </div>
+        </div>
+        <div style="margin-bottom:10px;"><label class="lbl">จุดเด่นสินค้า</label><textarea id="p-desc" placeholder="เช่น งานทอมือ ส่งฟรี เหลือ 20 ใบ ใช้วัสดุธรรมชาติ คุณภาพดีมาก"></textarea></div>
+        <div style="margin-bottom:10px;">
+          <label class="lbl">👥 กลุ่มเป้าหมาย <span style="color:var(--accent2);font-size:10px;">← AI ใช้เลือกภาษา</span></label>
+          <input type="text" id="p-target" placeholder="เช่น สาวออฟฟิศวัย 25-35 ชอบของ handmade ราคาไม่แพง"/>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label class="lbl">😤 ปัญหาของลูกค้าก่อนซื้อ <span style="color:var(--accent2);font-size:10px;">← AI ใช้สร้าง Context</span></label>
+          <input type="text" id="p-problem" placeholder="เช่น หากระเป๋าสวยงบน้อยไม่เจอ ของดีราคาแพงทั้งนั้น"/>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label class="lbl">⭐ Social Proof (ตัวเลขที่น่าเชื่อถือ)</label>
+          <input type="text" id="p-proof" placeholder="เช่น ขายไปแล้ว 500 ใบ รีวิว 4.9 ดาว ลูกค้ากลับมาซื้อซ้ำ 80%"/>
+        </div>
+        <div class="row2">
+          <div><label class="lbl">โทนสคริปต์</label>
+            <select id="p-tone">
+              <option value="สนุก ตลก เข้าถึงง่าย">😄 สนุก / ตลก</option>
+              <option value="เร่งด่วน FOMO กลัวพลาด">⚡ FOMO / เร่งด่วน</option>
+              <option value="อบอุ่น น่าเชื่อถือ รีวิวจริง">💬 รีวิว / น่าเชื่อถือ</option>
+              <option value="หรูหรา พรีเมียม ดูดี">✨ พรีเมียม</option>
+            </select>
+          </div>
+          <div><label class="lbl">🌐 ภาษาสคริปต์</label>
+            <select id="p-lang" onchange="updateLangHint()">
+              <option value="th">🇹🇭 ภาษาไทย</option>
+              <option value="en">🇬🇧 English</option>
+              <option value="zh">🇨🇳 中文 (จีน)</option>
+              <option value="ms">🇲🇾 Bahasa Melayu</option>
+              <option value="id">🇮🇩 Bahasa Indonesia</option>
+              <option value="vi">🇻🇳 Tiếng Việt</option>
+              <option value="ja">🇯🇵 日本語</option>
+              <option value="ko">🇰🇷 한국어</option>
+            </select>
+          </div>
+        </div>
+        <div id="lang-hint" style="font-size:11px;color:var(--accent2);padding:5px 8px;background:rgba(124,92,252,.1);border-radius:6px;display:none;"></div>
+      </div>
+      <div class="card">
+        <div class="card-t">ลิงก์สินค้า</div>
+        <div class="plt-row"><div class="plt-icon">🎵</div><div class="plt-name">TikTok Shop</div><input class="plt-inp" type="url" id="l-tiktok" placeholder="https://vm.tiktok.com/..."/></div>
+        <div class="plt-row"><div class="plt-icon">🟠</div><div class="plt-name">Shopee</div><input class="plt-inp" type="url" id="l-shopee" placeholder="https://shopee.co.th/..."/></div>
+        <div class="plt-row"><div class="plt-icon">🟡</div><div class="plt-name">Lazada</div><input class="plt-inp" type="url" id="l-lazada" placeholder="https://www.lazada.co.th/..."/></div>
+        <div class="plt-row"><div class="plt-icon">🌐</div><div class="plt-name">เว็บร้านค้า</div><input class="plt-inp" type="url" id="l-web" placeholder="https://..."/></div>
+      </div>
+      <button class="btn btn-p btn-full" onclick="goAppTab('upload',document.querySelectorAll('.app-tab')[1])">ไปอัปโหลดคลิป →</button>
+    </div>
+
+    <!-- UPLOAD -->
+    <div id="sec-upload" class="sec">
+      <!-- Aspect ratio presets -->
+      <div style="margin-bottom:8px;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">📐 เลือก Aspect Ratio เป้าหมาย</div>
+        <div class="upload-preset">
+          <button class="preset-btn active" id="pr-916" onclick="setPreset('9:16',this)">📱 9:16 <span style="font-size:9px;opacity:.7;">TikTok/Reels</span></button>
+          <button class="preset-btn" id="pr-169" onclick="setPreset('16:9',this)">🖥 16:9 <span style="font-size:9px;opacity:.7;">YouTube</span></button>
+          <button class="preset-btn" id="pr-11" onclick="setPreset('1:1',this)">⬜ 1:1 <span style="font-size:9px;opacity:.7;">Instagram</span></button>
+          <button class="preset-btn" id="pr-45" onclick="setPreset('4:5',this)">📷 4:5 <span style="font-size:9px;opacity:.7;">Instagram Feed</span></button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">🔍 ความละเอียดขั้นต่ำ</div>
+        <div class="upload-preset">
+          <button class="preset-btn active" id="res-hd" onclick="setMinRes(720,'HD',this)">HD 720p</button>
+          <button class="preset-btn" id="res-fhd" onclick="setMinRes(1080,'FHD',this)">Full HD 1080p</button>
+          <button class="preset-btn" id="res-4k" onclick="setMinRes(2160,'4K',this)">4K 2160p</button>
+          <button class="preset-btn" id="res-any" onclick="setMinRes(0,'Any',this)">ไม่จำกัด</button>
+        </div>
+      </div>
+      <div class="upload-z" id="upload-z" onclick="document.getElementById('finput').click()" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+        <div style="font-size:28px;margin-bottom:6px;">🎥</div>
+        <div style="font-size:14px;font-weight:500;margin-bottom:3px;">อัปโหลดคลิปวิดีโอ</div>
+        <div style="font-size:11px;color:var(--muted);">คลิกหรือลากมาวาง · .mp4 .mov .webm</div>
+        <div style="font-size:11px;color:var(--accent2);margin-top:4px;" id="upload-hint">เป้าหมาย: 9:16 · ขั้นต่ำ HD 720p</div>
+      </div>
+      <div class="video-warn" id="video-warn"></div>
+      <input type="file" id="finput" accept="video/*" multiple style="display:none" onchange="handleFiles(this.files)"/>
+      <div style="font-size:12px;color:var(--muted);text-align:center;padding:1rem;" id="no-clips">ยังไม่มีคลิป</div>
+      <div class="clips-grid" id="clips-grid" style="display:none;"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;" id="next-upload">
+        <button class="btn btn-p" onclick="goAppTab('arrange',document.querySelectorAll('.app-tab')[2])">ไปเรียงคลิป →</button>
+      </div>
+    </div>
+
+    <!-- ARRANGE -->
+    <div id="sec-arrange" class="sec">
+      <div class="card" style="margin-bottom:10px;">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">คลิปทั้งหมด — ลากไปวางใน scene</div>
+        <div class="clips-grid" id="mini-grid"></div>
+        <div style="font-size:12px;color:var(--muted);text-align:center;padding:.75rem;" id="no-mini">อัปโหลดคลิปก่อนนะครับ</div>
+      </div>
+      <div id="story-steps"></div>
+      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn btn-p" id="btn-gen-all" onclick="genAllScripts()">✨ AI สร้างสคริปต์ทั้งหมด</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" onclick="clearAll()">ล้าง</button>
+          <button class="btn" style="background:rgba(124,92,252,.2);border-color:rgba(124,92,252,.4);color:var(--accent2);" onclick="saveProject()">💾 บันทึก</button>
+          <button class="btn" onclick="goAppTab('preview',document.querySelectorAll('.app-tab')[3])">Preview ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div id="sec-preview" class="sec">
+      <div class="card">
+        <div class="card-t">Preview คลิป</div>
+        <div class="phone-wrap"><div class="phone"><div class="p-screen" id="p-screen"></div></div></div>
+        <div class="prev-dots" id="prev-dots"></div>
+        <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:10px;min-height:14px;" id="prev-cap"></div>
+        <div class="prev-ctrl">
+          <button class="btn" onclick="prevScene()">◀</button>
+          <button class="btn btn-p" id="btn-play" onclick="togPlay()">▶ เล่น</button>
+          <button class="btn" onclick="nextScene()">▶</button>
+        </div>
+      </div>
+      <button class="btn btn-g btn-full" style="margin-top:8px;" onclick="goAppTab('export',document.querySelectorAll('.app-tab')[4])">Export &amp; สคริปต์ →</button>
+    </div>
+
+    <!-- EXPORT -->
+    <div id="sec-export" class="sec">
+      <div class="card"><div class="card-t">📋 ลำดับคลิป</div><div id="export-order"></div></div>
+      <div class="card"><div class="card-t">🔗 ลิงก์สินค้า</div><div id="export-links"></div></div>
+      <div class="card">
+        <div class="card-t">🗒 สคริปต์เต็ม</div>
+        <div class="script-full" id="export-script"></div>
+        <button class="btn btn-p btn-full" style="margin-top:10px;" onclick="copyScript()">📋 Copy สคริปต์</button>
+      </div>
+      <div class="card">
+        <div class="card-t">🎬 วิธีนำไป CapCut</div>
+        <div class="deploy-step"><div class="deploy-num">1</div><div class="deploy-text">เปิด CapCut → สร้างโปรเจกต์ใหม่ อัตราส่วน <code>9:16</code></div></div>
+        <div class="deploy-step"><div class="deploy-num">2</div><div class="deploy-text">นำเข้าคลิปตามลำดับ Hook → Context → But → Reveal</div></div>
+        <div class="deploy-step"><div class="deploy-num">3</div><div class="deploy-text">วาง Subtitle ตามสคริปต์ด้านบน + ใช้ AI Voice ของ CapCut</div></div>
+        <div class="deploy-step"><div class="deploy-num">4</div><div class="deploy-text">Export .mp4 → โพสต์ TikTok / Reels / Facebook ได้เลย</div></div>
+      </div>
+    </div>
+
+    <!-- ACCOUNT -->
+    <div id="sec-account" class="sec">
+      <div class="card">
+        <div class="card-t">บัญชีของฉัน</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+          <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);"><span style="color:var(--muted);">ชื่อ</span><span id="acc-name">—</span></div>
+          <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);"><span style="color:var(--muted);">อีเมล</span><span id="acc-email">—</span></div>
+          <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);"><span style="color:var(--muted);">Plan ปัจจุบัน</span><span id="acc-plan" style="color:var(--accent2);">Free</span></div>
+          <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);"><span style="color:var(--muted);">AI Script ใช้ไป</span><span id="acc-usage">0/5</span></div>
+          <div style="display:flex;justify-content:space-between;padding:7px 0;"><span style="color:var(--muted);">สมาชิกตั้งแต่</span><span id="acc-joined">—</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-t">Usage เดือนนี้</div>
+        <div class="usage-grid">
+          <div class="usage-card"><div class="usage-lbl">AI Script</div><div class="usage-val" id="u-script">0<span style="font-size:13px;color:var(--muted);">/5</span></div><div class="usage-bar"><div class="usage-fill uf-p" id="ub-script" style="width:0%"></div></div></div>
+          <div class="usage-card"><div class="usage-lbl">โปรเจกต์</div><div class="usage-val" id="u-proj">0<span style="font-size:13px;color:var(--muted);">/3</span></div><div class="usage-bar"><div class="usage-fill uf-g" id="ub-proj" style="width:0%"></div></div></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-p" onclick="openPricing()" style="flex:1;">📦 อัปเกรด Plan</button>
+        <button class="btn" onclick="doLogout()" style="color:var(--red);border-color:rgba(248,113,113,.3);">ออกจากระบบ</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- DEPLOY GUIDE PAGE -->
+<div id="page-deploy" class="page">
+  <div style="max-width:620px;margin:0 auto;padding:2.5rem 1.5rem;">
+    <div style="font-family:var(--font-d);font-size:22px;font-weight:700;margin-bottom:.5rem;">🚀 Deploy SceneAI บน Vercel</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">ทำตามขั้นตอนนี้เพื่อให้แอปออนไลน์มี URL ของตัวเองครับ</div>
+
+    <div class="deploy-step"><div class="deploy-num">1</div><div class="deploy-text">สมัคร <a href="https://github.com" target="_blank" style="color:var(--accent2);">GitHub</a> แล้วสร้าง Repository ใหม่ชื่อ <code>sceneai</code></div></div>
+    <div class="deploy-step"><div class="deploy-num">2</div><div class="deploy-text">อัปโหลดไฟล์ <code>sceneai_complete.html</code> เปลี่ยนชื่อเป็น <code>index.html</code></div></div>
+    <div class="deploy-step"><div class="deploy-num">3</div><div class="deploy-text">สมัคร <a href="https://vercel.com" target="_blank" style="color:var(--accent2);">Vercel</a> → กด "Add New Project" → เลือก GitHub repo <code>sceneai</code></div></div>
+    <div class="deploy-step"><div class="deploy-num">4</div><div class="deploy-text">กด Deploy → ได้ URL: <code>sceneai.vercel.app</code> ทันที ฟรี SSL ฟรี</div></div>
+    <div class="deploy-step"><div class="deploy-num">5</div><div class="deploy-text">ถ้าต้องการ Custom Domain เช่น <code>sceneai.app</code> ซื้อโดเมนที่ Namecheap (~฿500/ปี) แล้วตั้งค่าใน Vercel Dashboard</div></div>
+    <div class="deploy-step"><div class="deploy-num">6</div><div class="deploy-text">อย่าลืมใส่ <code>firebaseConfig</code> จริงในโค้ดก่อน Deploy ครับ</div></div>
+
+    <div style="background:rgba(124,92,252,.1);border:1px solid rgba(124,92,252,.3);border-radius:12px;padding:14px;margin-top:1rem;font-size:13px;line-height:1.7;">
+      💡 <strong>Omise Setup</strong><br>
+      1. สมัครที่ <a href="https://omise.co" target="_blank" style="color:var(--accent2);">omise.co</a> (ฟรี รอ 1-3 วัน)<br>
+      2. รับ <code>Public Key</code> จาก Dashboard<br>
+      3. แทนค่า <code>YOUR_OMISE_PUBLIC_KEY</code> ในโค้ด<br>
+      4. ตั้งค่า Webhook URL: <code>https://yourdomain.com/api/payment-webhook</code>
+    </div>
+    <button class="btn" style="margin-top:1rem;" onclick="showPage('app')">← กลับแอป</button>
+  </div>
+</div>
+
+</div><!-- .app -->
+
+<!-- PRICING MODAL -->
+<div class="modal-bg" id="pricing-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closePricing()">✕</button>
+    <div style="font-family:var(--font-d);font-size:20px;font-weight:700;margin-bottom:4px;">เลือก Plan ของคุณ</div>
+    <div style="font-size:13px;color:var(--muted);">เริ่มต้นฟรี อัปเกรดได้ทุกเมื่อ</div>
+    <div class="plans-grid">
+      <div class="plan-card">
+        <div class="pc-name">Free</div><div class="pc-price">฿0<span>/เดือน</span></div>
+        <div class="pc-desc">สำหรับทดลองใช้งาน</div>
+        <ul class="pc-feat">
+          <li><span class="feat-ok">✓</span> AI Script 5 ครั้ง/เดือน</li>
+          <li><span class="feat-ok">✓</span> คลิปสูงสุด 3 ไฟล์</li>
+          <li><span class="feat-ok">✓</span> สูตร Hook→Reveal</li>
+          <li><span class="feat-no">✗</span><span class="feat-dim"> บันทึกโปรเจกต์</span></li>
+          <li><span class="feat-no">✗</span><span class="feat-dim"> Export PDF</span></li>
+        </ul>
+        <button class="plan-btn" onclick="selectPlan('free')">แผนปัจจุบัน</button>
+      </div>
+      <div class="plan-card featured">
+        <div class="pop-tag">ยอดนิยม</div>
+        <div class="pc-name">Pro</div><div class="pc-price">฿299<span>/เดือน</span></div>
+        <div class="pc-desc">สำหรับครีเอเตอร์และร้านค้า</div>
+        <ul class="pc-feat">
+          <li><span class="feat-ok">✓</span> AI Script ไม่จำกัด</li>
+          <li><span class="feat-ok">✓</span> คลิปไม่จำกัด</li>
+          <li><span class="feat-ok">✓</span> บันทึกโปรเจกต์ 20 ชิ้น</li>
+          <li><span class="feat-ok">✓</span> Export PDF</li>
+          <li><span class="feat-ok">✓</span> ทุกแพลตฟอร์ม</li>
+        </ul>
+        <button class="plan-btn featured-btn" onclick="selectPlan('pro')">เลือก Pro — ฿299</button>
+      </div>
+      <div class="plan-card">
+        <div class="pc-name">Business</div><div class="pc-price">฿799<span>/เดือน</span></div>
+        <div class="pc-desc">สำหรับทีมและธุรกิจ</div>
+        <ul class="pc-feat">
+          <li><span class="feat-ok">✓</span> ทุกอย่างใน Pro</li>
+          <li><span class="feat-ok">✓</span> 5 ผู้ใช้ในทีม</li>
+          <li><span class="feat-ok">✓</span> โปรเจกต์ไม่จำกัด</li>
+          <li><span class="feat-ok">✓</span> Priority Support</li>
+          <li><span class="feat-ok">✓</span> Custom Branding</li>
+        </ul>
+        <button class="plan-btn" onclick="selectPlan('business')">เลือก Business</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAYMENT MODAL -->
+<div class="modal-bg" id="pay-modal">
+  <div class="pay-modal">
+    <button class="modal-close" onclick="closePayment()">✕</button>
+    <div style="font-family:var(--font-d);font-size:16px;font-weight:700;margin-bottom:1rem;">ชำระเงิน</div>
+    <div class="pay-summary">
+      <div class="pay-row"><span>Plan</span><span id="pay-plan-name">Pro</span></div>
+      <div class="pay-row"><span>รอบ</span><span>รายเดือน</span></div>
+      <div class="pay-row pay-total"><span>ยอดรวม</span><span id="pay-amount">฿299</span></div>
+    </div>
+    <!-- Omise Card Form -->
+    <div id="omise-form">
+      <div class="fg"><label class="fl">ชื่อบนบัตร</label><input class="fi" type="text" id="card-name" placeholder="FIRSTNAME LASTNAME"/></div>
+      <div class="fg"><label class="fl">หมายเลขบัตร</label><input class="fi" type="text" id="card-num" placeholder="4242 4242 4242 4242" maxlength="19" oninput="formatCard(this)"/></div>
+      <div class="row2">
+        <div><label class="fl">วันหมดอายุ</label><input class="fi" type="text" id="card-exp" placeholder="MM/YY" maxlength="5" oninput="formatExp(this)"/></div>
+        <div><label class="fl">CVV</label><input class="fi" type="text" id="card-cvv" placeholder="123" maxlength="3"/></div>
+      </div>
+      <button class="btn-main" id="btn-pay" onclick="processPayment()">ชำระเงิน</button>
+    </div>
+    <div class="omise-note">
+      🔒 ชำระเงินผ่าน Omise · PCI-DSS Compliant<br>
+      รองรับ Visa, Mastercard, PromptPay<br>
+      <span style="color:rgba(255,255,255,.3);">— ตั้งค่า Omise Public Key ในโค้ดก่อนใช้งานจริง —</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// 🔧 CONFIG — แก้ไขค่าเหล่านี้
+// ============================================================
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC4ZmeJKA9SSc2EcN0JGCptY7LIn2DStlg",
+  authDomain: "sceneai-69160.firebaseapp.com",
+  projectId: "sceneai-69160",
+  storageBucket: "sceneai-69160.firebasestorage.app",
+  messagingSenderId: "74782299668",
+  appId: "1:74782299668:web:361790dbc6ccab60087901",
+  measurementId: "G-VRWCYGPTK6"
+};
+const OMISE_PUBLIC_KEY = "YOUR_OMISE_PUBLIC_KEY"; // จาก omise.co
+const ANTHROPIC_API   = "https://api.anthropic.com/v1/messages";
+// ============================================================
+
+const DEMO = FIREBASE_CONFIG.apiKey === 'YOUR_API_KEY';
+const PLANS = {
+  free:     {name:'Free',     badge:'FREE',     scriptLimit:5,  projLimit:3,  price:0,   priceStr:'฿0'},
+  pro:      {name:'Pro',      badge:'PRO',       scriptLimit:999,projLimit:20, price:299, priceStr:'฿299'},
+  business: {name:'Business', badge:'BUSINESS',  scriptLimit:999,projLimit:999,price:799, priceStr:'฿799'},
+};
+const STEPS=[
+  {id:'hook',   name:'Hook',    desc:'ดึงดูดใน 3 วินาที',      cls:'step-hook', color:'#ff6b8a',bg:'#3f0d1a',emoji:'🔴'},
+  {id:'context',name:'Context', desc:'เล่าปัญหาที่คนเข้าใจ',   cls:'step-ctx',  color:'#fbbf24',bg:'#1f1500',emoji:'📖'},
+  {id:'but',    name:'But...',  desc:'พลิกเรื่อง อยากรู้ต่อ',  cls:'step-but',  color:'#a78bfa',bg:'#0d0d2e',emoji:'❓'},
+  {id:'reveal', name:'Reveal',  desc:'เฉลย + ราคา + CTA',      cls:'step-rev',  color:'#34d399',bg:'#052016',emoji:'✅'},
+];
+
+let fireApp,auth,db,curUser=null,userPlan='free',userData={};
+let clips=[],placed={hook:null,context:null,but:null,reveal:null};
+let scripts={hook:'',context:'',but:'',reveal:''};
+let dragClip=null,curScene=0,playing=false,playTimer=null,sEls=[];
+let pendingPlan='';
+
+// ── FIREBASE INIT ──
+function initApp(){
+  // หน้าแรกคือ Landing Page เสมอ
+  // page-loading ทำหน้าที่เป็น Landing Page แล้ว
+  if(DEMO){return;}
+  try{
+    fireApp=firebase.initializeApp(FIREBASE_CONFIG);
+    auth=firebase.auth();db=firebase.firestore();
+    auth.onAuthStateChanged(onAuthChange);
+  }catch(e){
+    // Firebase ยังไม่ได้ตั้งค่า — แสดง Landing ปกติ
+  }
+}
+
+function enterApp(){
+  // เข้าแอปโดยตรง (ไม่ต้อง login)
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-app').classList.add('active');
+  renderSteps();
+}
+
+async function onAuthChange(u){
+  if(u){
+    curUser=u;
+    await loadUser(u);
+    renderNav(u);
+    closeAuth();
+    // Login สำเร็จ → เข้าแอปเลย
+    document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+    document.getElementById('page-app').classList.add('active');
+    renderSteps();
+  } else {
+    curUser=null;
+    renderNavGuest();
+    // ถ้าอยู่ใน app แล้ว logout → กลับ landing
+    if(document.getElementById('page-app').classList.contains('active')){
+      document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+      document.getElementById('page-loading').classList.add('active');
+    }
+  }
+}
+
+async function loadUser(u){
+  if(!db)return;
+  const ref=db.collection('users').doc(u.uid);
+  const snap=await ref.get();
+  if(!snap.exists){
+    userData={name:u.displayName||'',email:u.email,plan:'free',scriptsUsed:0,projectsUsed:0,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+    await ref.set(userData);
+  }else{userData=snap.data();}
+  userPlan=userData.plan||'free';
+  updateAccountUI();
+}
+
+async function saveUsage(){
+  if(!db||!curUser)return;
+  await db.collection('users').doc(curUser.uid).update({scriptsUsed:userData.scriptsUsed||0,projectsUsed:userData.projectsUsed||0});
+}
+
+async function saveProject(){
+  if(!checkPlanFeature('save'))return;
+  if(!db||!curUser){showPage('auth');toast('กรุณาเข้าสู่ระบบก่อนครับ');return;}
+  const proj={name:document.getElementById('p-name').value||'Untitled',scripts,links:getLinks(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+  await db.collection('users').doc(curUser.uid).collection('projects').add(proj);
+  userData.projectsUsed=(userData.projectsUsed||0)+1;
+  await saveUsage();toast('💾 บันทึกโปรเจกต์แล้ว!');
+}
+
+// ── PLAN GUARD ──
+function checkPlanFeature(feat){
+  const guards={
+    ai_script:{plans:['pro','business'],msg:'AI Script ไม่จำกัดสำหรับ Pro ขึ้นไปครับ'},
+    save:{plans:['pro','business'],msg:'บันทึกโปรเจกต์สำหรับ Pro ขึ้นไปครับ'},
+  };
+  const g=guards[feat];
+  if(!g)return true;
+  if(g.plans.includes(userPlan))return true;
+  if(feat==='ai_script'&&(userData.scriptsUsed||0)<PLANS.free.scriptLimit)return true;
+  showPlanGuard(g.msg);return false;
+}
+
+function showPlanGuard(msg){
+  const existing=document.querySelector('.plan-guard');
+  if(existing)existing.remove();
+  const div=document.createElement('div');
+  div.className='plan-guard';
+  div.innerHTML=`<div class="pg-text">🔒 <strong>${msg}</strong><br><span style="font-size:11px;color:var(--muted);">อัปเกรดเพื่อปลดล็อกฟีเจอร์นี้</span></div><button class="pg-btn" onclick="openPricing()">อัปเกรด Plan</button>`;
+  document.getElementById('sec-arrange').insertBefore(div,document.getElementById('sec-arrange').firstChild);
+  setTimeout(()=>div.remove(),6000);
+}
+
+// ── AUTH ──
+async function doLogin(){
+  if(DEMO){demoMode();return;}
+  const e=document.getElementById('l-email').value.trim(),p=document.getElementById('l-pass').value;
+  if(!e||!p){setErr('กรุณากรอกอีเมลและรหัสผ่าน');return;}
+  setBtnLoad('btn-login',true,'กำลังเข้าสู่ระบบ...');
+  try{await auth.signInWithEmailAndPassword(e,p);clearErr();}
+  catch(err){setErr(errMsg(err.code));}
+  setBtnLoad('btn-login',false,'เข้าสู่ระบบ');
+}
+
+async function doRegister(){
+  if(DEMO){demoMode();return;}
+  const n=document.getElementById('r-name').value.trim(),e=document.getElementById('r-email').value.trim(),p=document.getElementById('r-pass').value;
+  if(!n||!e||!p){setErr('กรุณากรอกข้อมูลให้ครบ');return;}
+  if(p.length<6){setErr('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');return;}
+  setBtnLoad('btn-reg',true,'กำลังสมัคร...');
+  try{const c=await auth.createUserWithEmailAndPassword(e,p);await c.user.updateProfile({displayName:n});clearErr();toast('สมัครสมาชิกสำเร็จ! 🎉');}
+  catch(err){setErr(errMsg(err.code));}
+  setBtnLoad('btn-reg',false,'สมัครสมาชิกฟรี');
+}
+
+async function doGoogle(){
+  if(DEMO){demoMode();return;}
+  try{const pr=new firebase.auth.GoogleAuthProvider();await auth.signInWithPopup(pr);}
+  catch(err){setErr(errMsg(err.code));}
+}
+
+function doLogout(){
+  if(DEMO){curUser=null;renderNavGuest();toast('ออกจากระบบแล้ว');return;}
+  auth.signOut().then(()=>renderNavGuest());
+}
+
+function demoMode(){
+  curUser={uid:'demo',email:'demo@sceneai.app',displayName:'Demo User'};
+  userData={plan:'free',scriptsUsed:0,projectsUsed:0};
+  userPlan='free';
+  renderNav(curUser);updateAccountUI();
+  closeAuth();
+  enterApp();
+  toast('Demo Mode — ตั้งค่า Firebase เพื่อใช้งานจริง');
+}
+
+// ── PAYMENT (OMISE) ──
+function selectPlan(plan){
+  closePricing();
+  if(!curUser){showPage('auth');return;}
+  if(plan==='free'){toast('คุณใช้ Free Plan อยู่แล้วครับ');return;}
+  pendingPlan=plan;
+  document.getElementById('pay-plan-name').textContent=PLANS[plan].name;
+  document.getElementById('pay-amount').textContent=PLANS[plan].priceStr+'/เดือน';
+  document.getElementById('pay-modal').classList.add('open');
+}
+
+function closePayment(){document.getElementById('pay-modal').classList.remove('open');}
+
+async function processPayment(){
+  if(OMISE_PUBLIC_KEY==='YOUR_OMISE_PUBLIC_KEY'){
+    // Demo payment
+    await fakePaidUpgrade(pendingPlan);return;
+  }
+  setBtnLoad('btn-pay',true,'กำลังประมวลผล...');
+  try{
+    // Omise tokenization
+    Omise.setPublicKey(OMISE_PUBLIC_KEY);
+    const card={
+      name:document.getElementById('card-name').value,
+      number:document.getElementById('card-num').value.replace(/\s/g,''),
+      expiration_month:document.getElementById('card-exp').value.split('/')[0],
+      expiration_year:'20'+document.getElementById('card-exp').value.split('/')[1],
+      security_code:document.getElementById('card-cvv').value
+    };
+    Omise.createToken('card',card,async(code,res)=>{
+      if(res.object==='error'){toast('❌ '+res.message);setBtnLoad('btn-pay',false,'ชำระเงิน');return;}
+      // ส่ง token ไปให้ Backend (ต้องมี Server สำหรับ charge จริง)
+      toast('✅ สร้าง Token แล้ว: '+res.id+' — ส่งไป Backend เพื่อ Charge');
+      await fakePaidUpgrade(pendingPlan);
+    });
+  }catch(e){toast('❌ เกิดข้อผิดพลาด: '+e.message);}
+  setBtnLoad('btn-pay',false,'ชำระเงิน');
+}
+
+async function fakePaidUpgrade(plan){
+  closePayment();
+  userPlan=plan;userData.plan=plan;
+  if(db&&curUser){
+    const renewal=new Date();renewal.setMonth(renewal.getMonth()+1);
+    await db.collection('users').doc(curUser.uid).update({plan,renewalDate:renewal.toISOString()});
+  }
+  updateAccountUI();renderNav(curUser);
+  toast(`🎉 อัปเกรดเป็น ${PLANS[plan].name} สำเร็จ!`);
+}
+
+// ── APP LOGIC ──
+let targetRatio='9:16';
+let minRes=720;
+
+function setPreset(ratio,el){
+  targetRatio=ratio;
+  document.querySelectorAll('.preset-btn[id^="pr-"]').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  updateUploadHint();
+  renderClips();renderMini();
+}
+
+function setMinRes(res,label,el){
+  minRes=res;
+  document.querySelectorAll('.preset-btn[id^="res-"]').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  updateUploadHint();
+  renderClips();renderMini();
+}
+
+function updateUploadHint(){
+  const el=document.getElementById('upload-hint');
+  if(el)el.textContent=`เป้าหมาย: ${targetRatio} · ขั้นต่ำ ${minRes===0?'ไม่จำกัด':minRes+'p'}`;
+}
+
+function detectRatio(w,h){
+  const r=w/h;
+  if(Math.abs(r-9/16)<0.05)return'9:16';
+  if(Math.abs(r-16/9)<0.05)return'16:9';
+  if(Math.abs(r-1)<0.05)return'1:1';
+  if(Math.abs(r-4/5)<0.05)return'4:5';
+  if(Math.abs(r-4/3)<0.05)return'4:3';
+  return w+':'+h;
+}
+
+function handleFiles(files){
+  let warnings=[];
+  Array.from(files).forEach(f=>{
+    if(!f.type.startsWith('video/'))return;
+    const url=URL.createObjectURL(f);
+    const clip={id:Date.now()+Math.random(),name:f.name.replace(/\.[^.]+$/,''),url,dur:0,width:0,height:0,ratio:'',size:(f.size/1024/1024).toFixed(1)};
+    const v=document.createElement('video');v.src=url;
+    v.onloadedmetadata=()=>{
+      clip.dur=Math.round(v.duration);
+      clip.width=v.videoWidth;
+      clip.height=v.videoHeight;
+      clip.ratio=detectRatio(v.videoWidth,v.videoHeight);
+      // Check warnings
+      const warns=[];
+      if(clip.ratio!==targetRatio)warns.push(`${clip.name}: Ratio ${clip.ratio} ≠ เป้าหมาย ${targetRatio}`);
+      if(minRes>0&&clip.height<minRes)warns.push(`${clip.name}: ความละเอียด ${clip.height}p ต่ำกว่าขั้นต่ำ ${minRes}p`);
+      if(warns.length){
+        const wEl=document.getElementById('video-warn');
+        if(wEl){wEl.style.display='block';wEl.innerHTML='⚠️ '+warns.join('<br>⚠️ ');}
+      }
+      updStats();renderClips();renderMini();
+    };
+    clips.push(clip);
+  });
+  updStats();renderClips();
+}
+
+function onDragOver(e){e.preventDefault();document.getElementById('upload-z').style.borderColor='var(--accent)';}
+function onDragLeave(){document.getElementById('upload-z').style.borderColor='';}
+function onDrop(e){e.preventDefault();document.getElementById('upload-z').style.borderColor='';handleFiles(e.dataTransfer.files);}
+
+function getRatioCls(ratio){
+  if(ratio==='9:16')return 'ratio-916';
+  if(ratio==='16:9')return 'ratio-169';
+  if(ratio==='1:1')return 'ratio-11';
+  return 'ratio-other';
+}
+
+function clipHTML(list,small){
+  return list.map(c=>{
+    const matchTarget=c.ratio===targetRatio;
+    const matchRes=c.height>=minRes||minRes===0;
+    const warn=(!matchTarget||!matchRes)?'border:1px solid rgba(248,113,113,.5);':'';
+    const warnIcon=(!matchTarget||!matchRes)?'<span style="position:absolute;top:4px;left:4px;font-size:12px;">⚠️</span>':'';
+    return `
+    <div class="clip-card" style="${warn}" draggable="true" id="cc-${c.id}" ondragstart="dragStart(event,'${c.id}')" ondragend="dragEnd()">
+      <div class="clip-thumb" style="aspect-ratio:${c.ratio?c.ratio.replace(':','/'):'9/16'};">
+        <video src="${c.url}" muted preload="metadata"></video>
+        <div class="clip-pi">▶</div>
+        ${warnIcon}
+      </div>
+      <div class="clip-info">
+        <div class="clip-n">${c.name}</div>
+        <div style="display:flex;align-items:center;gap:3px;flex-wrap:wrap;">
+          <span class="clip-d">${c.dur}s</span>
+          ${c.ratio?`<span class="clip-ratio ${getRatioCls(c.ratio)}">${c.ratio}</span>`:''}
+          ${!matchTarget?`<span class="clip-ratio ratio-warn">≠${targetRatio}</span>`:''}
+        </div>
+        ${c.width?`<div class="clip-res">${c.width}×${c.height}${!matchRes?` ⚠️<${minRes}p`:''}</div>`:''}
+      </div>
+      <button class="clip-del" onclick="removeClip('${c.id}')">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function renderClips(){
+  const g=document.getElementById('clips-grid'),nc=document.getElementById('no-clips');
+  if(!clips.length){g.style.display='none';nc.style.display='block';return;}
+  nc.style.display='none';g.style.display='grid';g.innerHTML=clipHTML(clips);
+}
+
+function renderMini(){
+  const g=document.getElementById('mini-grid'),nm=document.getElementById('no-mini');
+  if(!clips.length){g.style.display='none';nm.style.display='block';return;}
+  nm.style.display='none';g.style.display='grid';g.innerHTML=clipHTML(clips,true);
+}
+
+function removeClip(id){
+  clips=clips.filter(c=>c.id!=id);
+  Object.keys(placed).forEach(k=>{if(placed[k]&&placed[k].id==id){placed[k]=null;renderDZ(k);}});
+  renderClips();renderMini();updStats();
+}
+
+function dragStart(e,id){dragClip=clips.find(c=>c.id==id);e.dataTransfer.effectAllowed='copy';document.getElementById('cc-'+id)?.classList.add('dragging');}
+function dragEnd(){clips.forEach(c=>document.getElementById('cc-'+c.id)?.classList.remove('dragging'));}
+function dzOver(e,sid){e.preventDefault();document.getElementById('dz-'+sid)?.classList.add('over');}
+function dzLeave(e,sid){document.getElementById('dz-'+sid)?.classList.remove('over');}
+function dzDrop(e,sid){
+  e.preventDefault();document.getElementById('dz-'+sid)?.classList.remove('over');
+  if(!dragClip)return;
+  placed[sid]=dragClip;renderDZ(sid);updStats();
+  toast(`วาง "${dragClip.name}" ใน ${STEPS.find(s=>s.id===sid).name}!`);dragClip=null;
+}
+
+function renderSteps(){
+  document.getElementById('story-steps').innerHTML=STEPS.map(s=>`
+    <div class="story-step ${s.cls}" id="step-${s.id}">
+      <div class="step-hdr">
+        <div class="step-num">${s.emoji}</div>
+        <div class="step-info"><div class="step-name">${s.name}</div><div class="step-desc">${s.desc}</div></div>
+        <span style="font-size:10px;color:var(--muted);" id="dur-${s.id}">—</span>
+      </div>
+      <div class="step-body">
+        <div class="drop-z" id="dz-${s.id}" ondragover="dzOver(event,'${s.id}')" ondragleave="dzLeave(event,'${s.id}')" ondrop="dzDrop(event,'${s.id}')"><span>ลากคลิปมาวาง</span></div>
+        <textarea class="sc-edit" id="sc-${s.id}" placeholder="สคริปต์..." oninput="scripts['${s.id}']=this.value;updStats();">${scripts[s.id]||''}</textarea>
+        <button class="gen-btn" id="gbtn-${s.id}" onclick="genOneScript('${s.id}')">✨ AI สร้างสคริปต์ ${s.name}</button>
+      </div>
+    </div>`).join('');
+  STEPS.forEach(s=>renderDZ(s.id));
+}
+
+function renderDZ(sid){
+  const dz=document.getElementById('dz-'+sid);
+  const step=document.getElementById('step-'+sid);
+  const durEl=document.getElementById('dur-'+sid);
+  if(!dz)return;
+  const c=placed[sid];
+  if(c){
+    dz.classList.add('filled');
+    const ratioOk=!c.ratio||c.ratio===targetRatio;
+    dz.innerHTML=`<div class="dropped-clip">
+      <div class="d-thumb" style="aspect-ratio:${c.ratio?c.ratio.replace(':','/'):'9/16'};"><video src="${c.url}" muted preload="metadata"></video></div>
+      <div class="d-info">
+        <div class="d-name">${c.name}</div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <span class="clip-d">${c.dur}s</span>
+          ${c.ratio?`<span class="clip-ratio ${getRatioCls(c.ratio)}">${c.ratio}</span>`:''}
+          ${!ratioOk?`<span class="clip-ratio ratio-warn">⚠️</span>`:''}
+        </div>
+        ${c.width?`<div class="clip-res">${c.width}×${c.height}</div>`:''}
+      </div>
+      <button class="d-rm" onclick="removePlaced('${sid}')">✕</button></div>`;
+    step?.classList.add('has-clip');if(durEl)durEl.textContent=c.dur+'s';
+  }else{
+    dz.classList.remove('filled');dz.innerHTML='<span>ลากคลิปมาวาง</span>';
+    step?.classList.remove('has-clip');if(durEl)durEl.textContent='—';
+  }
+}
+
+function removePlaced(sid){placed[sid]=null;renderDZ(sid);updStats();}
+function clearAll(){Object.keys(placed).forEach(k=>{placed[k]=null;renderDZ(k);});updStats();}
+
+// ── AI SCRIPT ──
+function getProduct(){
+  return{
+    name:document.getElementById('p-name')?.value.trim()||'สินค้า',
+    price:document.getElementById('p-price')?.value||'?',
+    oldp:document.getElementById('p-oldp')?.value||'',
+    cat:document.getElementById('p-cat')?.value||'',
+    desc:document.getElementById('p-desc')?.value.trim()||'',
+    target:document.getElementById('p-target')?.value.trim()||'',
+    problem:document.getElementById('p-problem')?.value.trim()||'',
+    proof:document.getElementById('p-proof')?.value.trim()||'',
+    tone:document.getElementById('p-tone')?.value||'สนุก',
+    lang:document.getElementById('p-lang')?.value||'th',
+  };
+}
+
+function getLinks(){
+  const ls=[];
+  [{id:'tiktok',n:'TikTok Shop'},{id:'shopee',n:'Shopee'},{id:'lazada',n:'Lazada'},{id:'web',n:'เว็บร้านค้า'}].forEach(p=>{
+    const v=document.getElementById('l-'+p.id)?.value.trim();if(v)ls.push({name:p.n,url:v});
+  });
+  return ls;
+}
+
+async function genOneScript(sid){
+  if(sid!=='hook'&&!checkPlanGuardScript())return;
+  if(sid==='hook'){
+    userData.scriptsUsed=(userData.scriptsUsed||0)+1;
+    if(!checkPlanFeature('ai_script')&&(userData.scriptsUsed||0)>PLANS.free.scriptLimit){return;}
+  }
+  const btn=document.getElementById('gbtn-'+sid);
+  if(btn){btn.disabled=true;btn.innerHTML='<span class="ld">กำลังสร้าง</span>';}
+  const p=getProduct();const disc=p.oldp?Math.round((1-parseFloat(p.price)/parseFloat(p.oldp))*100):0;
+  const langMap={
+    th:{name:'ภาษาไทย',inst:'เขียนเป็นภาษาไทยเท่านั้น ฟังธรรมชาติ ไม่ฟังดู AI'},
+    en:{name:'English',inst:'Write in English only. Sound natural, conversational, not robotic.'},
+    zh:{name:'中文',inst:'请用中文写作，语言自然，不要听起来像AI。'},
+    ms:{name:'Bahasa Melayu',inst:'Tulis dalam Bahasa Melayu sahaja. Guna bahasa yang natural dan santai.'},
+    id:{name:'Bahasa Indonesia',inst:'Tulis dalam Bahasa Indonesia saja. Gunakan bahasa yang natural dan tidak terdengar seperti AI.'},
+    vi:{name:'Tiếng Việt',inst:'Viết bằng tiếng Việt. Ngôn ngữ tự nhiên, không nghe như AI.'},
+    ja:{name:'日本語',inst:'日本語のみで書いてください。自然な話し言葉で、AIっぽくない文体で。'},
+    ko:{name:'한국어',inst:'한국어로만 작성해주세요. 자연스러운 구어체로, AI처럼 들리지 않게 해주세요.'},
+  };
+  const lang=langMap[p.lang]||langMap.th;
+  const ctxMap={
+    hook:`Write a Hook (1-2 sentences) that grabs attention in the first 3 seconds and makes people stop scrolling.${p.problem?' Reference this problem: '+p.problem:''}${p.proof?' Or use this social proof: '+p.proof:''}`,
+    context:`Write a Context (2-3 sentences) describing the problem or situation that ${p.target||'the target audience'} faces.${p.problem?' Main pain point: '+p.problem:''}`,
+    but:`Write a But (1-2 sentences) — a plot twist starting with "But..." that creates curiosity about ${p.name}.`,
+    reveal:`Write a Reveal (2-3 sentences) introducing ${p.name} at ฿${p.price}${disc?` (${disc}% off from ฿${p.oldp})`:''}${p.proof?', mentioning: '+p.proof:''}, with a clear CTA.`,
+  };
+  const prompt=`You are the best short-video sales creator for TikTok/Reels. You specialize in the Hook→Context→But→Reveal storytelling formula.
+
+Product: ${p.name}
+Price: ฿${p.price}${disc?` (${disc}% off from ฿${p.oldp})`:''}
+Category: ${p.cat}
+Highlights: ${p.desc||'-'}${p.target?`\nTarget audience: ${p.target}`:''}${p.problem?`\nCustomer problem: ${p.problem}`:''}${p.proof?`\nSocial proof: ${p.proof}`:''}
+Tone: ${p.tone}
+Output language: ${lang.name}
+
+Task: ${ctxMap[sid]}
+
+${lang.inst}
+Write ONLY the voiceover text, 1-3 sentences. No labels, no headers, no explanations.`;
+  try{
+    const res=await fetch(ANTHROPIC_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:300,messages:[{role:'user',content:prompt}]})});
+    const data=await res.json();
+    const txt=data.content.map(c=>c.text||'').join('').trim();
+    scripts[sid]=txt;
+    const ta=document.getElementById('sc-'+sid);if(ta)ta.value=txt;
+    updStats();await saveUsage();toast(`✅ สคริปต์ ${STEPS.find(s=>s.id===sid).name} พร้อมแล้ว!`);
+  }catch(e){toast('❌ เกิดข้อผิดพลาด');}
+  if(btn){btn.disabled=false;btn.innerHTML=`✨ AI สร้างสคริปต์ ${STEPS.find(s=>s.id===sid).name}`;}
+}
+
+function checkPlanGuardScript(){
+  if(userPlan!=='free')return true;
+  if((userData.scriptsUsed||0)<PLANS.free.scriptLimit)return true;
+  showPlanGuard('ครบ 5 ครั้งแล้วสำหรับ Free Plan — อัปเกรดเพื่อใช้ AI Script ไม่จำกัด');
+  return false;
+}
+
+async function genAllScripts(){
+  for(const s of STEPS)await genOneScript(s.id);
+  toast('🎉 สร้างสคริปต์ครบทั้ง 4 scene!');
+}
+
+// ── PREVIEW ──
+function buildPreview(){
+  const sc=document.getElementById('p-screen');sc.innerHTML='';sEls=[];
+  const AN=[{i:'slideInR',o:'slideOutL'},{i:'fadeIn',o:'fadeOut'},{i:'zoomIn',o:'zoomOut'}];
+  STEPS.forEach((s,i)=>{
+    const c=placed[s.id];const txt=scripts[s.id]||'';
+    const div=document.createElement('div');div.className='p-slide'+(i===0?' active':'');
+    if(c){div.innerHTML=`<video class="p-vid" src="${c.url}" muted loop playsinline></video><div class="p-ov"></div><div class="p-txt"><div class="p-badge" style="background:${s.bg};color:${s.color};">${s.emoji} ${s.name}</div>${txt?`<div class="p-cap">${txt}</div>`:''}</div>`;}
+    else{div.innerHTML=`<div class="p-emoji-fb">${s.emoji}</div><div class="p-ov"></div><div class="p-txt"><div class="p-badge" style="background:${s.bg};color:${s.color};">${s.emoji} ${s.name}</div><div class="p-cap" style="color:#666;">ยังไม่มีคลิป</div></div>`;}
+    sc.appendChild(div);sEls.push(div);
+  });
+  curScene=0;renderDots();document.getElementById('prev-cap').textContent=STEPS[0].name+': '+STEPS[0].desc;
+}
+
+function renderDots(){document.getElementById('prev-dots').innerHTML=STEPS.map((_,i)=>`<div class="prev-dot ${i===curScene?'active':''}" onclick="goScene(${i})"></div>`).join('');}
+
+function goScene(n){
+  if(!sEls.length||n===curScene)return;
+  sEls[curScene].classList.remove('active');sEls[curScene].querySelector('video')?.pause();
+  curScene=n;sEls[curScene].classList.add('active');sEls[curScene].querySelector('video')?.play();
+  renderDots();document.getElementById('prev-cap').textContent=STEPS[n].name+': '+STEPS[n].desc;
+}
+function nextScene(){goScene((curScene+1)%4);}
+function prevScene(){goScene((curScene-1+4)%4);}
+function togPlay(){
+  if(playing){playing=false;clearInterval(playTimer);document.getElementById('btn-play').textContent='▶ เล่น';document.querySelectorAll('.p-slide video').forEach(v=>v.pause());}
+  else{playing=true;document.getElementById('btn-play').textContent='⏸ หยุด';sEls[curScene]?.querySelector('video')?.play();playTimer=setInterval(nextScene,3000);}
+}
+
+// ── EXPORT ──
+function buildExport(){
+  const el=document.getElementById('export-order');
+  if(el)el.innerHTML=STEPS.map((s,i)=>{
+    const c=placed[s.id];const sc=scripts[s.id]||'';
+    return`<div class="export-step-row"><div class="exp-num">${i+1}</div><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:500;color:${s.color};">${s.emoji} ${s.name}</div><div style="font-size:11px;color:var(--muted);">${c?'🎬 '+c.name+' ('+c.dur+'s)':'⚠️ ยังไม่มีคลิป'}</div>${sc?`<div style="font-size:11px;margin-top:2px;">"${sc}"</div>`:''}</div></div>`;
+  }).join('');
+  const links=getLinks();
+  const le=document.getElementById('export-links');
+  if(le)le.innerHTML=links.length?links.map(l=>`<div style="display:flex;gap:8px;align-items:center;padding:6px;background:var(--surface2);border-radius:7px;margin-bottom:5px;"><span style="font-size:11px;color:var(--muted);width:75px;">${l.name}</span><span style="font-size:11px;color:#60a5fa;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${l.url}</span><button class="btn" style="padding:2px 8px;font-size:10px;" onclick="navigator.clipboard.writeText('${l.url}').then(()=>toast('Copy!'))">Copy</button></div>`).join(''):'<div style="font-size:12px;color:var(--muted);padding:.5rem 0;">ยังไม่ได้ใส่ลิงก์</div>';
+  const pname=document.getElementById('p-name')?.value||'สินค้า';
+  const pprice=document.getElementById('p-price')?.value||'?';
+  const dur=Object.values(placed).filter(Boolean).reduce((a,c)=>a+(c.dur||0),0);
+  const full=`# ${pname} — ฿${pprice}\n\n`+STEPS.map(s=>`[${s.emoji} ${s.name.toUpperCase()}]\n${scripts[s.id]||'(ยังไม่มีสคริปต์)'}`).join('\n\n')+(links.length?'\n\n[🔗 LINKS]\n'+links.map(l=>`${l.name}: ${l.url}`).join('\n'):'')+`\n\n— รวม ~${dur}s | SceneAI —`;
+  document.getElementById('export-script').textContent=full;
+}
+
+function copyScript(){navigator.clipboard.writeText(document.getElementById('export-script').textContent).then(()=>toast('📋 Copy แล้ว!'));}
+
+// ── STATS & UI ──
+function updStats(){
+  const p=Object.values(placed).filter(Boolean).length;
+  const dur=Object.values(placed).filter(Boolean).reduce((a,c)=>a+(c.dur||0),0);
+  const sc=STEPS.filter(s=>scripts[s.id]?.trim()).length;
+  document.getElementById('st-c').textContent=clips.length;
+  document.getElementById('st-p').textContent=p+'/4';
+  document.getElementById('st-d').textContent=dur+'s';
+  document.getElementById('st-s').textContent=sc+'/4';
+}
+
+function updateAccountUI(){
+  const plan=PLANS[userPlan];
+  const su=userData.scriptsUsed||0;const sl=plan.scriptLimit===999?'∞':plan.scriptLimit;
+  const pu=userData.projectsUsed||0;const pl=plan.projLimit===999?'∞':plan.projLimit;
+  const n=curUser?.displayName||curUser?.email?.split('@')[0]||'ผู้ใช้';
+  const el=id=>document.getElementById(id);
+  if(el('acc-name'))el('acc-name').textContent=n;
+  if(el('acc-email'))el('acc-email').textContent=curUser?.email||'—';
+  if(el('acc-plan'))el('acc-plan').textContent=plan.name;
+  if(el('acc-usage'))el('acc-usage').textContent=`${su}/${sl}`;
+  if(el('u-script'))el('u-script').innerHTML=`${su}<span style="font-size:13px;color:var(--muted);">/${sl}</span>`;
+  if(el('u-proj'))el('u-proj').innerHTML=`${pu}<span style="font-size:13px;color:var(--muted);">/${pl}</span>`;
+  if(el('ub-script'))el('ub-script').style.width=plan.scriptLimit===999?'10%':Math.min(100,su/plan.scriptLimit*100)+'%';
+  if(el('ub-proj'))el('ub-proj').style.width=plan.projLimit===999?'10%':Math.min(100,pu/plan.projLimit*100)+'%';
+  if(el('acc-joined'))el('acc-joined').textContent=userData.createdAt?.toDate?userData.createdAt.toDate().toLocaleDateString('th-TH'):'—';
+}
+
+function renderNav(u){
+  const name=u.displayName||u.email?.split('@')[0]||'U';
+  const np=PLANS[userPlan];
+  document.getElementById('nav-right').innerHTML=`
+    <span class="nav-plan np-${userPlan}">${np.badge}</span>
+    <div class="user-avatar">${name[0].toUpperCase()}</div>
+    <button class="btn-sm" onclick="doLogout()">ออก</button>`;
+}
+function renderNavGuest(){document.getElementById('nav-right').innerHTML=`<button class="btn-sm btn-sm-accent" onclick="showPage('auth')">เข้าสู่ระบบ</button>`;}
+
+function goHome(){
+  if(curUser){
+    document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+    document.getElementById('page-app').classList.add('active');
+  } else {
+    document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+    document.getElementById('page-loading').classList.add('active');
+  }
+}
+
+function showPage(p){
+  if(p==='auth'){
+    // เปิด modal แทน page เต็ม
+    document.getElementById('auth-modal').classList.add('open');
+    return;
+  }
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  const target=document.getElementById('page-'+p);
+  if(target)target.classList.add('active');
+}
+
+function closeAuth(){
+  document.getElementById('auth-modal').classList.remove('open');
+}
+
+function goAppTab(t,el){
+  document.querySelectorAll('.app-tab').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.sec').forEach(e=>e.classList.remove('active'));
+  document.getElementById('sec-'+t).classList.add('active');
+  if(el)el.classList.add('active');
+  if(t==='arrange'){renderMini();renderSteps();}
+  if(t==='preview')buildPreview();
+  if(t==='export')buildExport();
+}
+
+function switchTab(t){
+  document.querySelectorAll('.auth-tab').forEach(el=>el.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('form-login').style.display=t==='login'?'block':'none';
+  document.getElementById('form-register').style.display=t==='register'?'block':'none';
+}
+
+function openPricing(){document.getElementById('pricing-modal').classList.add('open');}
+function closePricing(){document.getElementById('pricing-modal').classList.remove('open');}
+
+function setErr(m){const el=document.getElementById('auth-err');el.textContent=m;el.style.display='block';}
+function clearErr(){document.getElementById('auth-err').style.display='none';}
+function setBtnLoad(id,l,t){const b=document.getElementById(id);if(b){b.disabled=l;b.textContent=t;}}
+function errMsg(c){return({'auth/user-not-found':'ไม่พบบัญชีนี้','auth/wrong-password':'รหัสผ่านไม่ถูกต้อง','auth/email-already-in-use':'อีเมลนี้ถูกใช้งานแล้ว','auth/invalid-email':'รูปแบบอีเมลไม่ถูกต้อง','auth/too-many-requests':'พยายามหลายครั้งเกินไป'})[c]||'เกิดข้อผิดพลาด';}
+
+function formatCard(el){let v=el.value.replace(/\D/g,'');el.value=v.replace(/(\d{4})(?=\d)/g,'$1 ');}
+function formatExp(el){let v=el.value.replace(/\D/g,'');if(v.length>=2)v=v.substring(0,2)+'/'+v.substring(2);el.value=v;}
+
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),3000);}
+
+// ── LANG HINT ──
+function updateLangHint(){
+  const hints={
+    th:'🇹🇭 เหมาะกับ TikTok Thailand, Shopee TH, Lazada TH',
+    en:'🇬🇧 เหมาะกับ TikTok US/UK, Amazon, eBay, ตลาดสากล',
+    zh:'🇨🇳 เหมาะกับ TikTok China, Taobao, Tmall, WeChat Shop',
+    ms:'🇲🇾 เหมาะกับ Shopee Malaysia, TikTok MY',
+    id:'🇮🇩 เหมาะกับ Shopee Indonesia, Tokopedia, TikTok ID',
+    vi:'🇻🇳 เหมาะกับ TikTok Vietnam, Shopee VN',
+    ja:'🇯🇵 เหมาะกับ TikTok Japan, Rakuten, Yahoo Shopping JP',
+    ko:'🇰🇷 เหมาะกับ TikTok Korea, Coupang, Naver Shopping',
+  };
+  const lang=document.getElementById('p-lang')?.value||'th';
+  const hint=document.getElementById('lang-hint');
+  if(hint){hint.textContent=hints[lang]||'';hint.style.display='block';}
+}
+
+// ── START ──
+initApp();
+</script>
+</body>
+</html>
